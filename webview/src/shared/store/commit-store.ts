@@ -71,6 +71,7 @@ interface CommitStore {
   stageFile: (filePath: string) => Promise<void>;
   unstageFile: (filePath: string) => Promise<void>;
   stageAll: () => Promise<void>;
+  stageUntracked: () => Promise<void>;
   unstageAll: () => Promise<void>;
   commit: () => Promise<boolean>;
   commitAndPush: () => Promise<boolean>;
@@ -250,6 +251,15 @@ export const useCommitStore = create<CommitStore>((set, get) => ({
       await get().fetchChanges();
     } catch (err) {
       console.error("stageAll failed:", err);
+    }
+  },
+
+  async stageUntracked() {
+    try {
+      await bridge.request("stageUntracked");
+      await get().fetchChanges();
+    } catch (err) {
+      console.error("stageUntracked failed:", err);
     }
   },
 

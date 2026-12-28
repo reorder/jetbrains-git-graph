@@ -233,6 +233,30 @@
   font-weight: 400;
 }
 
+.commit-group-action {
+  margin-left: auto;
+}
+
+.commit-group-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  /* Keep the header as high as those without a button */
+  margin: -2px 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+}
+
+.commit-group-action-btn:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31));
+}
+
 .commit-group-checkbox {
   margin-right: 6px;
   width: 16px;

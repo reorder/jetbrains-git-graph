@@ -4,6 +4,10 @@
 
 ### Added / 新增
 - **Git Blame annotations** — "Toggle Git Blame Annotations" in the editor and line number context menus shows the date and author of every line, IDEA-style; double-click an annotation to select its commit in the Git Log, or hover it for commit details and diff / 编辑器和行号右键菜单新增 Git Blame 注解，显示每行的日期与作者，双击可在 Git Log 中选中对应提交，悬停可查看提交详情和 Diff
+- **Commit panel: stage all unversioned files** — new `+` button on the "Unversioned Files" group / Commit 面板 "Unversioned Files" 分组新增 `+` 按钮，一键暂存所有未跟踪文件
+
+### Fixed / 修复
+- **File names with spaces or non-ASCII characters** — no longer shown escaped or quoted, and actions on them (stage, diff, rollback, shelve, stash) work / 修复含空格或中文等非 ASCII 字符的文件名显示为转义字符、且无法暂存、对比、回滚、搁置的问题
 
 ## [0.4.17] - 2026-06-20
 

@@ -44,6 +44,7 @@ export type CommandType =
   | "stageFile"
   | "unstageFile"
   | "stageAll"
+  | "stageUntracked"
   | "unstageAll"
   | "acceptOurs"
   | "acceptTheirs"

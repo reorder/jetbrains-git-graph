@@ -999,6 +999,23 @@ export function activate(context: vscode.ExtensionContext) {
     return { success: true };
   });
 
+  messageRouter.handle("stageUntracked", async () => {
+    // Same folders as in getWorkingTreeChanges
+    for (const svc of allGitServices) {
+      if (!(await svc.checkGitAvailable())) continue;
+      try {
+        await svc.stageUntracked();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        void vscode.window.showErrorMessage(
+          `JetGit: Failed to stage unversioned files: ${message}`,
+        );
+      }
+    }
+    messageRouter.broadcastEvent("commitStateChanged", {});
+    return { success: true };
+  });
+
   messageRouter.handle("stageAll", async () => {
     if (!gitService) return NOT_GIT_REPO;
     await gitService.stageAll();

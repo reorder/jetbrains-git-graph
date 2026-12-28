@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bridge } from "../../shared/bridge";
+import { Tooltip } from "../../shared/components/Tooltip";
+import "../../shared/components/Tooltip.css";
 import {
   useCommitStore,
   type WorkingTreeFile,
@@ -24,6 +26,7 @@ export function CommitTab() {
     showDiff,
     fetchChanges,
     ideaShelveChanges,
+    stageUntracked,
   } = useCommitStore();
 
   const [contextMenu, setContextMenu] = useState<{
@@ -224,6 +227,23 @@ export function CommitTab() {
             onShowDiff={showDiff}
             onContextMenu={handleContextMenu}
             onDirContextMenu={handleDirContextMenu}
+            action={
+              <span className="commit-group-action">
+                <Tooltip text="Stage All Unversioned Files">
+                  <button
+                    type="button"
+                    className="commit-group-action-btn"
+                    aria-label="Stage All Unversioned Files"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void stageUntracked();
+                    }}
+                  >
+                    <PlusIcon />
+                  </button>
+                </Tooltip>
+              </span>
+            }
           />
         )}
 
@@ -906,6 +926,14 @@ function FolderIcon() {
     </svg>
   );
 }
+function PlusIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M8 3V13M3 8H13" stroke="currentColor" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function ChevronIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none">

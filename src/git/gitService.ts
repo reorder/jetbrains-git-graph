@@ -55,7 +55,9 @@ export class GitService {
     maxBuffer = MAX_BUFFER,
     options: { input?: string; signal?: AbortSignal } = {},
   ): Promise<string> {
-    const promise = execFileAsync("git", args, {
+    // Without this, git escapes non-ASCII paths like "\\346\\226\\260.txt"
+    const fullArgs = ["-c", "core.quotePath=false", ...args];
+    const promise = execFileAsync("git", fullArgs, {
       cwd: this.cwd,
       maxBuffer,
       signal: options.signal,
@@ -346,7 +348,7 @@ export class GitService {
     contents?: string,
     signal?: AbortSignal,
   ): Promise<BlameLines> {
-    const args = ["-c", "core.quotePath=false", "blame", "--incremental"];
+    const args = ["blame", "--incremental"];
     if (contents !== undefined) {
       args.push("--contents", "-");
     }
@@ -462,34 +464,34 @@ export class GitService {
     return { newest: touching[0], oldest: touching[touching.length - 1] };
   }
 
-  async getStatus(): Promise<FileStatus[]> {
-    const output = await this.execGit(["status", "--porcelain=v1"]);
+  /**
+   * Run `git status` in the NUL-separated format, the only one that never
+   * quotes paths (otherwise those with spaces are, whatever core.quotePath is).
+   */
+  async getStatus(extraArgs: string[] = []): Promise<FileStatus[]> {
+    const output = await this.execGit([
+      "status",
+      "--porcelain=v1",
+      "-z",
+      ...extraArgs,
+    ]);
     const files: FileStatus[] = [];
-
-    for (const line of output.split("\n")) {
-      if (line.length < 4) {
+    const entries = output.split("\0");
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      if (entry.length < 4) {
         continue;
       }
-      const indexStatus = line[0];
-      const workTreeStatus = line[1];
-      const rest = line.substring(3);
-
-      // Handle renames: "R  old -> new"
-      const arrowIdx = rest.indexOf(" -> ");
-      if (arrowIdx !== -1) {
-        files.push({
-          path: rest.substring(arrowIdx + 4),
-          oldPath: rest.substring(0, arrowIdx),
-          indexStatus,
-          workTreeStatus,
-        });
-      } else {
-        files.push({
-          path: rest,
-          indexStatus,
-          workTreeStatus,
-        });
+      const file: FileStatus = {
+        path: entry.substring(3),
+        indexStatus: entry[0],
+        workTreeStatus: entry[1],
+      };
+      // Renames and copies are followed by an extra entry with the old path
+      if (/[RC]/.test(entry.substring(0, 2))) {
+        file.oldPath = entries[++i];
       }
+      files.push(file);
     }
     return files;
   }
@@ -991,23 +993,13 @@ export class GitService {
   // ─── Commit Panel Operations ───────────────────────────────────────
 
   async getWorkingTreeChanges(): Promise<import("./types").WorkingTreeFile[]> {
-    const output = await this.execGit(["status", "--porcelain=v1", "-uall"]);
     const files: import("./types").WorkingTreeFile[] = [];
 
-    for (const line of output.split("\n")) {
-      if (line.length < 4) continue;
-      const indexStatus = line[0];
-      const workTreeStatus = line[1];
+    for (const entry of await this.getStatus(["-uall"])) {
+      const { path: filePath, oldPath, indexStatus, workTreeStatus } = entry;
 
       // Skip ignored files
       if (indexStatus === "!" && workTreeStatus === "!") continue;
-
-      const rest = line.substring(3);
-
-      // Handle renames
-      const arrowIdx = rest.indexOf(" -> ");
-      const filePath = arrowIdx !== -1 ? rest.substring(arrowIdx + 4) : rest;
-      const oldPath = arrowIdx !== -1 ? rest.substring(0, arrowIdx) : undefined;
 
       // Determine if file is staged
       const staged =
@@ -1060,6 +1052,36 @@ export class GitService {
   async stageFiles(filePaths: string[]): Promise<void> {
     if (filePaths.length === 0) return;
     await this.execGit(["add", "--", ...filePaths]);
+  }
+
+  /** Stage every untracked, non-ignored file of the whole repository */
+  async stageUntracked(): Promise<void> {
+    const root = await this.getRepositoryRoot();
+    const output = await this.execGit([
+      "-C",
+      root,
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "-z",
+    ]);
+    // A trailing slash marks a nested repository. Adding one would create a
+    // submodule entry without a URL instead of staging its files.
+    const files = output.split("\0").filter((f) => f && !f.endsWith("/"));
+    if (files.length === 0) return;
+    // Paths go through stdin as there may be too many for the command line
+    await this.execGit(
+      [
+        "-C",
+        root,
+        "--literal-pathspecs",
+        "add",
+        "--pathspec-from-file=-",
+        "--pathspec-file-nul",
+      ],
+      MAX_BUFFER,
+      { input: files.join("\0") },
+    );
   }
 
   async unstageFile(filePath: string): Promise<void> {
@@ -1245,19 +1267,9 @@ export class GitService {
       //    We use a different approach: reset index, add targets, stash, restore index.
 
       // Get current status to know what's staged
-      const statusBefore = await this.execGit(["status", "--porcelain=v1"]);
-      const previouslyStaged: string[] = [];
-      for (const line of statusBefore.split("\n")) {
-        if (line.length < 4) continue;
-        const indexStatus = line[0];
-        if (indexStatus !== " " && indexStatus !== "?" && indexStatus !== "!") {
-          const rest = line.substring(3);
-          const arrowIdx = rest.indexOf(" -> ");
-          const filePath =
-            arrowIdx !== -1 ? rest.substring(arrowIdx + 4) : rest;
-          previouslyStaged.push(filePath);
-        }
-      }
+      const previouslyStaged = (await this.getStatus())
+        .filter((f) => !" ?!".includes(f.indexStatus))
+        .map((f) => f.path);
 
       // 2. Reset the index (unstage everything) without touching working tree
       try {
