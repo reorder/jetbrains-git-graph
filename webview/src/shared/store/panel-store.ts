@@ -10,6 +10,9 @@ import type {
   TagInfo,
 } from "../types/git";
 
+/** Give up revealing a commit after loading this many extra pages */
+const MAX_REVEAL_PAGES = 50;
+
 interface PanelFilter {
   searchQuery: string;
   branch: string;
@@ -32,6 +35,8 @@ interface PanelStore {
   selectedCommitHashes: string[];
   lastSelectedCommitHash: string | null;
   hoveredColumn: number | null;
+  /** Commit the list should scroll to, reset once it has done so */
+  scrollToCommitHash: string | null;
   commitFiles: DiffFile[];
   selectedFilePath: string | null;
   /** Column visibility for the commit list */
@@ -62,6 +67,8 @@ interface PanelStore {
     mode?: SelectionMode,
     allVisibleCommits?: string[],
   ) => Promise<void>;
+  /** Select a commit and scroll to it, clearing filters that may hide it */
+  revealCommit: (hash: string) => Promise<void>;
   selectFile: (filePath: string) => void;
   openDiffEditor: (commitHash: string, file: DiffFile) => Promise<void>;
   setFilter: (filter: Partial<PanelFilter>) => void;
@@ -198,6 +205,7 @@ export const usePanelStore = create<PanelStore>((set, get) => ({
   selectedCommitHashes: [],
   lastSelectedCommitHash: null,
   hoveredColumn: null,
+  scrollToCommitHash: null,
   commitFiles: [],
   selectedFilePath: null,
   visibleColumns: { author: true, date: true, hash: true },
@@ -436,6 +444,48 @@ export const usePanelStore = create<PanelStore>((set, get) => ({
     }
   },
 
+  async revealCommit(hash: string) {
+    const { filter, commits, collapsedIntermediates } = get();
+    const refetch = !!(filter.branch || filter.file);
+    if (
+      refetch ||
+      filter.searchQuery ||
+      filter.author ||
+      filter.dateRange ||
+      collapsedIntermediates.size > 0
+    ) {
+      const cleared: PanelFilter = {
+        searchQuery: "",
+        branch: "",
+        author: "",
+        dateRange: "",
+        file: "",
+      };
+      set({
+        filter: cleared,
+        collapsedSequenceIds: new Set(),
+        collapsedIntermediates: new Map(),
+        visibleCommits: filterCommits(commits, cleared, new Map()),
+        pendingSelectionFromFilter: [],
+      });
+      if (refetch) await get().fetchInitialData();
+    }
+
+    for (let page = 0; page <= MAX_REVEAL_PAGES; page++) {
+      await waitUntilLoaded();
+      if (get().commits.some((c) => c.hash === hash)) {
+        set({ scrollToCommitHash: hash });
+        await get().selectCommit(hash);
+        return;
+      }
+      if (!get().hasMore) break;
+      await get().loadMore();
+    }
+    await bridge.request("showInfoNotification", {
+      message: `Commit ${hash.slice(0, 8)} was not found in the loaded Git log.`,
+    });
+  },
+
   selectFile(filePath: string) {
     set({ selectedFilePath: filePath });
   },
@@ -634,6 +684,19 @@ export const usePanelStore = create<PanelStore>((set, get) => ({
     await get().fetchInitialData();
   },
 }));
+
+/** `loadMore` is a no-op while another load is running */
+function waitUntilLoaded(): Promise<void> {
+  if (!usePanelStore.getState().loading) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = usePanelStore.subscribe((state) => {
+      if (!state.loading) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+}
 
 // Listen for git state changes
 bridge.onEvent((event, data) => {

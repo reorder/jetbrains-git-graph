@@ -111,7 +111,8 @@ export type CommandType =
   | "closePushPanel"
   | "openRollbackPanel"
   | "executeRollback"
-  | "closeRollbackPanel";
+  | "closeRollbackPanel"
+  | "takePendingRevealCommit";
 
 export interface Bridge {
   request(

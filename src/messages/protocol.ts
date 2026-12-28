@@ -111,13 +111,15 @@ export type CommandType =
   | "closePushPanel"
   | "openRollbackPanel"
   | "executeRollback"
-  | "closeRollbackPanel";
+  | "closeRollbackPanel"
+  | "takePendingRevealCommit";
 
 export type EventType =
   | "gitStateChanged"
   | "mergeStateChanged"
   | "themeChanged"
   | "showFileHistory"
+  | "revealCommitRequested"
   | "operationStart"
   | "operationEnd"
   | "commitStateChanged"

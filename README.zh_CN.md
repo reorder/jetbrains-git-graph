@@ -58,6 +58,14 @@ IntelliJ IDEA 风格的 Git 可视化工具：提交图、分支管理、Cherry-
 - 快捷操作：接受 Yours / 接受 Theirs / 合并
 - 与 VS Code 源代码管理面板无缝集成
 
+### Git Blame 注解
+
+- 在编辑器或行号上右键 → **Toggle Git Blame Annotations**
+- 显示每一行的日期和作者，提交越新背景色越深
+- 文件最近一次提交修改的行以粗体和 `*` 标记
+- 双击注解可在 Git Log 中选中对应提交（空行请使用悬停链接）
+- 悬停注解可查看完整提交信息，并可跳转到 Git Log、打开 Diff、复制 Hash
+
 ---
 
 ## 所有右键菜单操作

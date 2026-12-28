@@ -303,6 +303,11 @@ function SearchInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue);
 
+  // Follow filter resets that did not come from this input
+  useEffect(() => {
+    if (!defaultValue) setValue("");
+  }, [defaultValue]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setValue(e.target.value);
     onChange(e);

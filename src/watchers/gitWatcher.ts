@@ -6,6 +6,9 @@ type Scope = "all" | "branches" | "status" | "mergeState" | "log";
 
 export class GitWatcher implements vscode.Disposable {
   private disposables: vscode.Disposable[] = [];
+  private readonly didChange = new vscode.EventEmitter<Scope>();
+  /** Fires together with the `gitStateChanged` webview event */
+  readonly onDidChange = this.didChange.event;
   private debounceTimers = new Map<Scope, ReturnType<typeof setTimeout>>();
 
   constructor(
@@ -128,6 +131,7 @@ export class GitWatcher implements vscode.Disposable {
         this.debounceTimers.delete(scope);
         this.cache.invalidate();
         this.messageRouter.broadcastEvent("gitStateChanged", { scope });
+        this.didChange.fire(scope);
       }, 300),
     );
   }
@@ -137,6 +141,7 @@ export class GitWatcher implements vscode.Disposable {
       clearTimeout(timer);
     }
     this.debounceTimers.clear();
+    this.didChange.dispose();
     for (const d of this.disposables) {
       d.dispose();
     }

@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
+import { type BlameLines, parseIncrementalBlame } from "./blame";
 import { GitCache } from "./cache";
 import { computeGraphLayout } from "./graphLayout";
 import type {
@@ -52,16 +53,24 @@ export class GitService {
   private async execGit(
     args: string[],
     maxBuffer = MAX_BUFFER,
+    options: { input?: string; signal?: AbortSignal } = {},
   ): Promise<string> {
-    const { stdout } = await execFileAsync("git", args, {
+    const promise = execFileAsync("git", args, {
       cwd: this.cwd,
       maxBuffer,
+      signal: options.signal,
       env: {
         ...process.env,
         LC_ALL: "C",
         GIT_TERMINAL_PROMPT: "0",
       },
     });
+    if (options.input !== undefined) {
+      // git may exit before reading everything; its exit code reports why
+      promise.child.stdin?.on("error", () => {});
+      promise.child.stdin?.end(options.input);
+    }
+    const { stdout } = await promise;
     return stdout;
   }
 
@@ -305,6 +314,66 @@ export class GitService {
       args.push("--", file);
     }
     return this.execGit(args);
+  }
+
+  async getRepositoryRoot(): Promise<string> {
+    const output = await this.execGit(["rev-parse", "--show-toplevel"]);
+    return output.replace(/\r?\n$/, "");
+  }
+
+  /** Whether the file (relative to cwd) is in the index */
+  async isTracked(filePath: string): Promise<boolean> {
+    try {
+      await this.execGit([
+        "--literal-pathspecs",
+        "ls-files",
+        "--error-unmatch",
+        "--",
+        filePath,
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Blame a file (relative to cwd).
+   * @param contents unsaved editor text to blame instead of the file on disk
+   */
+  async getBlame(
+    filePath: string,
+    contents?: string,
+    signal?: AbortSignal,
+  ): Promise<BlameLines> {
+    const args = ["-c", "core.quotePath=false", "blame", "--incremental"];
+    if (contents !== undefined) {
+      args.push("--contents", "-");
+    }
+    args.push("--", filePath);
+    const output = await this.execGit(args, MAX_BUFFER, {
+      input: contents,
+      signal,
+    });
+    return parseIncrementalBlame(output);
+  }
+
+  /** Hash of the last commit that changed the file (relative to cwd) */
+  async getLastFileCommit(
+    filePath: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const output = await this.execGit(
+      ["--literal-pathspecs", "log", "-1", "--format=%H", "--", filePath],
+      MAX_BUFFER,
+      { signal },
+    );
+    return output.trim();
+  }
+
+  async getCommitMessage(hash: string): Promise<string> {
+    const output = await this.execGit(["log", "-1", "--format=%B", hash]);
+    return output.trim();
   }
 
   async getFileContent(ref: string, filePath: string): Promise<string> {

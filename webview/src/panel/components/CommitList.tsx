@@ -170,6 +170,18 @@ export function CommitList({
     estimateSize: () => ROW_HEIGHT,
     overscan: 20,
   });
+
+  const scrollToCommitHash = usePanelStore((s) => s.scrollToCommitHash);
+  useEffect(() => {
+    if (!scrollToCommitHash) return;
+    const index = visibleCommits.findIndex(
+      (c) => c.hash === scrollToCommitHash,
+    );
+    if (index === -1) return;
+    virtualizer.scrollToIndex(index, { align: "center" });
+    usePanelStore.setState({ scrollToCommitHash: null });
+  }, [scrollToCommitHash, visibleCommits, virtualizer]);
+
   const allVisibleCommitHashes = visibleCommits.map((commit) => commit.hash);
 
   const handleCommitClick = useModifierClickSelection<string>((hash, mode) => {

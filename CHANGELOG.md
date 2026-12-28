@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## [Unreleased]
+
+### Added / 新增
+- **Git Blame annotations** — "Toggle Git Blame Annotations" in the editor and line number context menus shows the date and author of every line, IDEA-style; double-click an annotation to select its commit in the Git Log, or hover it for commit details and diff / 编辑器和行号右键菜单新增 Git Blame 注解，显示每行的日期与作者，双击可在 Git Log 中选中对应提交，悬停可查看提交详情和 Diff
+
 ## [0.4.17] - 2026-06-20
 
 ### Added / 新增

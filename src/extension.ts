@@ -4,6 +4,7 @@ import { GitService } from "./git/gitService";
 import type { DiffFile, LaneSnapshot } from "./git/types";
 import { MessageRouter } from "./messages/messageRouter";
 import { ErrorCode } from "./messages/protocol";
+import { BlameAnnotations } from "./views/blameAnnotations";
 import { CommitViewProvider } from "./views/commitViewProvider";
 import { ConflictsManager } from "./views/conflictsManager";
 import { DiffEditorManager } from "./views/diffEditorManager";
@@ -114,6 +115,20 @@ export function activate(context: vscode.ExtensionContext) {
 
   // 4b. RollbackPanel
   const rollbackPanel = new RollbackPanel(context.extensionUri, messageRouter);
+
+  // 4c. Blame annotations
+  // The Git Log webview may not be loaded yet, so it picks the hash up itself
+  let pendingRevealCommit: string | null = null;
+  const blameAnnotations = new BlameAnnotations(
+    gitService,
+    diffManager,
+    async (hash) => {
+      pendingRevealCommit = hash;
+      await vscode.commands.executeCommand("git-brains.gitLog.focus");
+      messageRouter.broadcastEvent("revealCommitRequested", {});
+    },
+  );
+  context.subscriptions.push(blameAnnotations);
 
   // 5. Register VSCode commands (always registered)
   context.subscriptions.push(
@@ -309,6 +324,12 @@ export function activate(context: vscode.ExtensionContext) {
       );
     }
     return undefined;
+  });
+
+  messageRouter.handle("takePendingRevealCommit", async () => {
+    const hash = pendingRevealCommit;
+    pendingRevealCommit = null;
+    return hash;
   });
 
   messageRouter.handle("getGraphData", async (params) => {
@@ -1559,7 +1580,10 @@ export function activate(context: vscode.ExtensionContext) {
       messageRouter,
       gitService.cache,
     );
-    context.subscriptions.push(watcher);
+    context.subscriptions.push(
+      watcher,
+      watcher.onDidChange(() => blameAnnotations.onGitStateChanged()),
+    );
   }
 
   // 8. Status bar item to quickly open the panel

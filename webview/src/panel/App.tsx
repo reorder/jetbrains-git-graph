@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import "allotment/dist/style.css";
 import { Tooltip } from "../shared/components/Tooltip";
 import "../shared/components/Tooltip.css";
+import { bridge } from "../shared/bridge";
 import { usePreventSelect } from "../shared/hooks/usePreventSelect";
 import { usePanelStore } from "../shared/store/panel-store";
 import { BranchTree } from "./components/BranchTree";
@@ -83,7 +84,17 @@ export function PanelApp() {
   const middleRef = usePreventSelect();
 
   useEffect(() => {
-    fetchInitialData();
+    const revealPending = async () => {
+      const hash = await bridge.request("takePendingRevealCommit");
+      if (typeof hash === "string") {
+        await usePanelStore.getState().revealCommit(hash);
+      }
+    };
+    // A reveal requested before this view was loaded has no event to listen to
+    void fetchInitialData().then(revealPending);
+    return bridge.onEvent((event) => {
+      if (event === "revealCommitRequested") void revealPending();
+    });
   }, [fetchInitialData]);
 
   if (loading && commits.length === 0) {

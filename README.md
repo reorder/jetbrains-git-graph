@@ -58,6 +58,14 @@ Right-click files in the Changed Files panel: show diff, edit source, open repos
 - Quick actions: Accept Yours / Accept Theirs / Merge
 - Integration with VS Code Source Control panel
 
+### Git Blame Annotations
+
+- Right-click in the editor or on a line number → **Toggle Git Blame Annotations**
+- Date and author for every line, with newer commits shaded more strongly
+- Lines from the file's latest commit are bold and marked with `*`
+- Double-click an annotation to select its commit in the Git Log (blank lines: use the hover link)
+- Hover an annotation for the full commit message, Show in Git Log, Show Diff, and Copy Revision Number
+
 ---
 
 ## All Context Menu Actions
