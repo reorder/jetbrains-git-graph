@@ -4,6 +4,7 @@
 
 ### Added / 新增
 - **Git Blame annotations** — "Toggle Git Blame Annotations" in the editor and line number context menus shows the date and author of every line, IDEA-style; double-click an annotation to select its commit in the Git Log, or hover it for commit details and diff / 编辑器和行号右键菜单新增 Git Blame 注解，显示每行的日期与作者，双击可在 Git Log 中选中对应提交，悬停可查看提交详情和 Diff
+- **Compare with Branch** — "Compare with Branch..." in the editor context menu diffs the current file against its version in any branch or tag, IDEA-style / 编辑器右键菜单新增 "Compare with Branch..."，可将当前文件与任意分支或标签中的版本进行对比
 - **Commit panel: stage all unversioned files** — new `+` button on the "Unversioned Files" group / Commit 面板 "Unversioned Files" 分组新增 `+` 按钮，一键暂存所有未跟踪文件
 
 ### Fixed / 修复

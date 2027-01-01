@@ -323,6 +323,32 @@ export class GitService {
     return output.replace(/\r?\n$/, "");
   }
 
+  /** Convert a path relative to cwd into one relative to the repository root */
+  async getPathFromRoot(filePath: string): Promise<string> {
+    const output = await this.execGit(["rev-parse", "--show-prefix"]);
+    return output.replace(/\r?\n$/, "") + filePath;
+  }
+
+  /** Full hash of the commit a ref, tag, or abbreviated hash points to */
+  async resolveCommit(ref: string): Promise<string> {
+    const output = await this.execGit([
+      "rev-parse",
+      "--verify",
+      `${ref}^{commit}`,
+    ]);
+    return output.trim();
+  }
+
+  /** Whether the file (relative to the repository root) exists in the commit */
+  async fileExistsInCommit(commit: string, filePath: string): Promise<boolean> {
+    try {
+      await this.execGit(["cat-file", "-e", `${commit}:${filePath}`]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Whether the file (relative to cwd) is in the index */
   async isTracked(filePath: string): Promise<boolean> {
     try {

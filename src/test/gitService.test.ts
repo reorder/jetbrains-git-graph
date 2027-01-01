@@ -144,6 +144,34 @@ suite("GitService", () => {
     );
   });
 
+  test("resolves files of other branches from a subdirectory", async () => {
+    const sub = path.join(dir, "sub é");
+    fs.mkdirSync(sub);
+    fs.writeFileSync(path.join(sub, "a b.txt"), "old\n");
+    git("add", ".");
+    git("commit", "-qm", "second");
+    git("tag", "-am", "message", "v1");
+    const second = git("rev-parse", "HEAD");
+    fs.writeFileSync(path.join(sub, "a b.txt"), "new\n");
+    git("commit", "-qam", "third");
+
+    const service = new GitService(sub);
+    const filePath = await service.getPathFromRoot("a b.txt");
+    assert.strictEqual(filePath, "sub é/a b.txt");
+    const [tag] = await service.getTags();
+    const commit = await service.resolveCommit(tag.hash);
+    assert.strictEqual(commit, second);
+    assert.strictEqual(
+      await service.fileExistsInCommit(commit, filePath),
+      true,
+    );
+    assert.strictEqual(
+      await service.fileExistsInCommit(`${commit}^`, filePath),
+      false,
+    );
+    assert.strictEqual(await service.getFileContent(commit, filePath), "old\n");
+  });
+
   test("detects tracked files without expanding glob characters", async () => {
     fs.writeFileSync(path.join(dir, "[o].txt"), "");
     fs.writeFileSync(path.join(dir, "o.txt"), "");

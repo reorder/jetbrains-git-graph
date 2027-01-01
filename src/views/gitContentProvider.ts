@@ -1,11 +1,25 @@
 import * as vscode from "vscode";
-import type { GitService } from "../git/gitService";
+import { GitService } from "../git/gitService";
 
 export const GIT_BRAINS_SCHEME = "git-brains";
 
+/** Uri of a file revision in the repository at `root` */
+export function createRevisionUri(
+  filePath: string,
+  ref: string,
+  root: string,
+): vscode.Uri {
+  return vscode.Uri.from({
+    scheme: GIT_BRAINS_SCHEME,
+    path: `/${filePath}`,
+    query: new URLSearchParams({ ref, root }).toString(),
+  });
+}
+
 /**
  * Provides virtual file content for git file revisions.
- * Uri format: git-brains:/<filePath>?ref=<commitHash>
+ * Uri format: git-brains:/<filePath>?ref=<commitHash>[&root=<repositoryRoot>]
+ * Without a root, the repository of the first workspace folder is used.
  *
  * Implements both TextDocumentContentProvider (for text diff) and
  * FileSystemProvider (for binary files like images).
@@ -20,10 +34,15 @@ export class GitContentProvider
   >();
   readonly onDidChangeFile = this._onDidChangeFile.event;
 
-  constructor(private readonly gitService: GitService) {}
+  constructor(private readonly gitService: GitService | null) {}
 
   setExternalContentMap(map: Map<string, string>): void {
     this.externalContent = map;
+  }
+
+  private serviceFor(uri: vscode.Uri): GitService | null {
+    const root = new URLSearchParams(uri.query).get("root");
+    return root ? new GitService(root) : this.gitService;
   }
 
   // ─── TextDocumentContentProvider ──────────────────────────────────
@@ -42,7 +61,7 @@ export class GitContentProvider
     if (!ref || !filePath) {
       return "";
     }
-    return this.gitService.getFileContent(ref, filePath);
+    return this.serviceFor(uri)?.getFileContent(ref, filePath) ?? "";
   }
 
   // ─── FileSystemProvider (for binary files) ────────────────────────
@@ -72,7 +91,11 @@ export class GitContentProvider
     if (!ref || !filePath) {
       return new Uint8Array(0);
     }
-    const buffer = await this.gitService.getFileContentBuffer(ref, filePath);
+    const buffer = await this.serviceFor(uri)?.getFileContentBuffer(
+      ref,
+      filePath,
+    );
+    if (!buffer) return new Uint8Array(0);
     return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
   }
 

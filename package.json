@@ -107,6 +107,12 @@
         "category": "JetGit"
       },
       {
+        "command": "git-brains.compareWithBranch",
+        "title": "(JetGit) Compare with Branch...",
+        "icon": "$(git-compare)",
+        "category": "JetGit"
+      },
+      {
         "command": "git-brains.toggleBlame",
         "title": "(JetGit) Toggle Git Blame Annotations",
         "icon": "$(git-commit)",
@@ -198,6 +204,11 @@
           "command": "git-brains.toggleBlame",
           "when": "resourceScheme == file && resourcePath in git-brains.trackedFiles",
           "group": "git@3"
+        },
+        {
+          "command": "git-brains.compareWithBranch",
+          "when": "resourceScheme == file && resourcePath in git-brains.trackedFiles",
+          "group": "git@4"
         }
       ],
       "editor/lineNumber/context": [

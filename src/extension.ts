@@ -6,6 +6,7 @@ import { MessageRouter } from "./messages/messageRouter";
 import { ErrorCode } from "./messages/protocol";
 import { BlameAnnotations } from "./views/blameAnnotations";
 import { CommitViewProvider } from "./views/commitViewProvider";
+import { compareWithBranch } from "./views/compareWithBranch";
 import { ConflictsManager } from "./views/conflictsManager";
 import { DiffEditorManager } from "./views/diffEditorManager";
 import {
@@ -67,24 +68,24 @@ export function activate(context: vscode.ExtensionContext) {
 
   if (workspaceRoot) {
     gitService = allGitServices[0] ?? new GitService(workspaceRoot);
-
-    // Register virtual document provider for git file content
-    const contentProvider = new GitContentProvider(gitService);
-    contentProvider.setExternalContentMap(shelfDiffContent);
-    context.subscriptions.push(
-      vscode.workspace.registerTextDocumentContentProvider(
-        GIT_BRAINS_SCHEME,
-        contentProvider,
-      ),
-      vscode.workspace.registerFileSystemProvider(
-        GIT_BRAINS_SCHEME,
-        contentProvider,
-        { isReadonly: true },
-      ),
-    );
-
     diffManager = new DiffEditorManager(gitService);
   }
+
+  // Register virtual document provider for git file content (also needed
+  // without a workspace, to compare single files with a branch)
+  const contentProvider = new GitContentProvider(gitService);
+  contentProvider.setExternalContentMap(shelfDiffContent);
+  context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(
+      GIT_BRAINS_SCHEME,
+      contentProvider,
+    ),
+    vscode.workspace.registerFileSystemProvider(
+      GIT_BRAINS_SCHEME,
+      contentProvider,
+      { isReadonly: true },
+    ),
+  );
 
   // 2c. CommitViewProvider (always registered)
   const commitProvider = new CommitViewProvider(
@@ -211,6 +212,10 @@ export function activate(context: vscode.ExtensionContext) {
         });
       },
     ),
+    vscode.commands.registerCommand(
+      "git-brains.compareWithBranch",
+      (uri?: vscode.Uri) => compareWithBranch(uri),
+    ),
     vscode.commands.registerCommand("git-brains.editSource", async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
@@ -220,7 +225,7 @@ export function activate(context: vscode.ExtensionContext) {
       const character = editor.selection.active.character;
 
       // Resolve the actual workspace file path from diff URI
-      // Format: git-brains:/<relativePath>?ref=<commitHash>
+      // Format: git-brains:/<relativePath>?ref=<commitHash>[&root=<repoRoot>]
       let filePath: string | undefined;
 
       if (uri.scheme === "file") {
@@ -230,9 +235,11 @@ export function activate(context: vscode.ExtensionContext) {
         const relativePath = uri.path.startsWith("/")
           ? uri.path.slice(1)
           : uri.path;
-        if (relativePath && workspaceRoot) {
+        const root =
+          new URLSearchParams(uri.query).get("root") ?? workspaceRoot;
+        if (relativePath && root) {
           filePath = vscode.Uri.joinPath(
-            vscode.Uri.file(workspaceRoot),
+            vscode.Uri.file(root),
             relativePath,
           ).fsPath;
         }

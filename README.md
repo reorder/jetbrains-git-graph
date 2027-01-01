@@ -66,6 +66,11 @@ Right-click files in the Changed Files panel: show diff, edit source, open repos
 - Double-click an annotation to select its commit in the Git Log (blank lines: use the hover link)
 - Hover an annotation for the full commit message, Show in Git Log, Show Diff, and Copy Revision Number
 
+### Compare with Branch
+
+- Right-click in the editor → **Compare with Branch...** and pick a local branch, remote branch, or tag
+- Diffs that version of the file against your working tree, which stays editable in the diff
+
 ---
 
 ## All Context Menu Actions
